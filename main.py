@@ -7,7 +7,6 @@ import pickle
 import os
 
 
-# client = Client()
 """
 global frame
 frame = pd.read_csv("data.txt")
@@ -16,12 +15,11 @@ frame.columns = ['C']
 frame = frame.astype(float)
 """
 frame = np.load("frame.npy")
-
 DATA_RANGE = 30
 END = len(frame)
-PLAY_TIME = 12*60
+PLAY_TIME = 60 * 24
 START_USDT = 1000.0
-NUM_OF_GEN = 5
+NUM_OF_GEN = 10
 
 
 class AI:
@@ -33,14 +31,15 @@ class AI:
         self.last = 0
 
     def buy(self, value):
-        self.BTC_ACC += self.USDT_ACC/value
-        self.score = self.USDT_ACC/self.starting_val
+        self.BTC_ACC += self.USDT_ACC / value
+        self.score = self.USDT_ACC / self.starting_val
         self.USDT_ACC = 0.0
 
     def sell(self, value):
-        self.USDT_ACC += self.BTC_ACC*value
-        self.score = self.USDT_ACC/self.starting_val
+        self.USDT_ACC += self.BTC_ACC * value
+        self.score = self.USDT_ACC / self.starting_val
         self.BTC_ACC = 0.0
+
 
 """
 #symulation
@@ -95,6 +94,8 @@ if __name__ == '__main__':
     test(config_path)
 
 """
+
+
 # TRADING
 def play(genomes, config):
     max_score = 0
@@ -115,31 +116,24 @@ def play(genomes, config):
     for j in range(DATA_RANGE):
         test_data.append(float(frame[day][j]))
 
-    for i in range(PLAY_TIME - DATA_RANGE-1):
-        change = float(frame[day][DATA_RANGE + i + 1]) - float(frame[day][DATA_RANGE + i])
+    for i in range(PLAY_TIME - DATA_RANGE - 1):
         # real trading
         for x, ai in enumerate(ais):
             output = nets[x].activate(test_data)
-        
+
             k = 0.5
             decision = 0
             if output[0] > k:
                 decision = 1
-            if output[1] > k:
+            elif output[1] > k:
                 decision = -1
+            else:
+                decision = 0
 
             if decision == 1:
                 ai.buy(float(frame[day][DATA_RANGE + i]))
-                if change > 0:
-                    ge[x].fitness += 1
-                else:
-                    ge[x].fitness -= 1
             elif decision == -1:
                 ai.sell(float(frame[day][DATA_RANGE + i]))
-                if change < 0:
-                    ge[x].fitness += 1
-                else:
-                    ge[x].fitness -= 1
         del test_data[0]
         test_data.append(float(frame[day][DATA_RANGE + i]))
 
@@ -149,21 +143,24 @@ def play(genomes, config):
             ai.score = ai.BTC_ACC * float(frame[day][PLAY_TIME - 1]) / START_USDT
         else:
             ai.score = ai.USDT_ACC / START_USDT
+
         if ai.score > max_score:
             max_score = ai.score
-        if ai.score <= 1.00:
-            ge[x].fitness -= 10 + int(100*(1.01 - ai.score))
-        else:
-            ge[x].fitness += int(200*(ai.score - 1.0))
-            if ai.score > 1.04:
-                ge[x].fitness += 100
+        ge[x].fitness += ai.score
+        if ai.score > 1.04:
+            ge[x].fitness += 100
 
     print("MAX = ", max_score, "DAY = ", day + 1)
 
 
 def run(config_file):
-    config = neat.config.Config(neat.DefaultGenome, neat.DefaultReproduction,
-                         neat.DefaultSpeciesSet, neat.DefaultStagnation, config_file)
+    config = neat.config.Config(
+        neat.DefaultGenome,
+        neat.DefaultReproduction,
+        neat.DefaultSpeciesSet,
+        neat.DefaultStagnation,
+        config_file,
+    )
 
     # Create the population, which is the top-level object for a NEAT run.
     p = neat.Population(config)
@@ -181,14 +178,13 @@ def run(config_file):
     f.close()
 
     # show final stats
-    print('\nBest genome:\n{!s}'.format(winner))
+    print("\nBest genome:\n{!s}".format(winner))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     # Determine path to configuration file. This path manipulation is
     # here so that the script will run successfully regardless of the
     # current working directory.
     local_dir = os.path.dirname(__file__)
-    config_path = os.path.join(local_dir, 'config-feedforward.txt')
+    config_path = os.path.join(local_dir, "config-feedforward.txt")
     run(config_path)
-
